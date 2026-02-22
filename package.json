@@ -1,0 +1,16 @@
+{
+  "name": "mcp-swedish-weather",
+  "version": "0.1.0",
+  "description": "MCP server for Swedish weather using SMHI Open Data API",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": { "mcp-swedish-weather": "src/index.js" },
+  "scripts": { "start": "node src/index.js" },
+  "keywords": ["mcp", "sweden", "swedish", "weather", "smhi"],
+  "author": "robobobby",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.0.0"
+  }
+}
