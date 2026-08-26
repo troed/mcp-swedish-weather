@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 const USER_AGENT = "mcp-swedish-weather/0.1.0 github.com/robobobby/mcp-swedish-weather";
-const BASE_URL = "https://opendata-download-metfcst.smhi.se/api/category/pmp3g/version/2/geotype/point";
+const BASE_URL = "https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point";
 
 const SWEDISH_CITIES = {
   stockholm: { lat: 59.329, lon: 18.069, name: "Stockholm" },
@@ -89,9 +89,11 @@ async function getLocation(input) {
   throw new Error(`Could not find location "${input}" in Sweden. Try a city name or lat,lon coordinates.`);
 }
 
-function getParam(params, name) {
-  const p = params.find(p => p.name === name);
-  return p ? p.values[0] : null;
+function getParam(data, name) {
+  const v = data?.[name];
+  if (v === undefined || v === null) return null;
+  if (v === 9999) return null;
+  return v;
 }
 
 async function fetchForecast(lat, lon) {
@@ -115,21 +117,21 @@ server.tool(
       if (!ts?.length) throw new Error("No forecast data");
       const now = Date.now();
       let closest = ts[0];
-      let minDiff = Math.abs(new Date(ts[0].validTime).getTime() - now);
+      let minDiff = Math.abs(new Date(ts[0].time).getTime() - now);
       for (const entry of ts.slice(1, 10)) {
-        const diff = Math.abs(new Date(entry.validTime).getTime() - now);
+        const diff = Math.abs(new Date(entry.time).getTime() - now);
         if (diff < minDiff) { closest = entry; minDiff = diff; }
       }
-      const p = closest.parameters;
+      const p = closest.data;
       const lines = [
         `## ${loc.name} — Current Weather`,
-        `**Conditions:** ${WSYMB2[getParam(p, "Wsymb2")] || "Unknown"}`,
-        `**Temperature:** ${getParam(p, "t")}°C`,
-        `**Humidity:** ${getParam(p, "r")}%`,
-        `**Wind:** ${getParam(p, "ws")} m/s from ${getParam(p, "wd")}° (gusts ${getParam(p, "gust")} m/s)`,
-        `**Pressure:** ${getParam(p, "msl")} hPa`,
-        getParam(p, "pmean") != null ? `**Precipitation:** ${getParam(p, "pmean")} mm/h` : null,
-        `\n*SMHI — ${closest.validTime}*`,
+        `**Conditions:** ${WSYMB2[getParam(p, "symbol_code")] || "Unknown"}`,
+        `**Temperature:** ${getParam(p, "air_temperature")}°C`,
+        `**Humidity:** ${getParam(p, "relative_humidity")}%`,
+        `**Wind:** ${getParam(p, "wind_speed")} m/s from ${getParam(p, "wind_from_direction")}° (gusts ${getParam(p, "wind_speed_of_gust")} m/s)`,
+        `**Pressure:** ${getParam(p, "air_pressure_at_mean_sea_level")} hPa`,
+        getParam(p, "precipitation_amount_mean") != null ? `**Precipitation:** ${getParam(p, "precipitation_amount_mean")} mm/h` : null,
+        `\n*SMHI — ${closest.time}*`,
       ].filter(Boolean);
       return { content: [{ type: "text", text: lines.join("\n") }] };
     } catch (err) {
@@ -154,13 +156,13 @@ server.tool(
       const cutoff = now + maxHours * 3600000;
       const lines = [`## ${loc.name} — ${maxHours}h Forecast\n`];
       for (const entry of data.timeSeries) {
-        const t = new Date(entry.validTime);
+        const t = new Date(entry.time);
         if (t.getTime() > cutoff) break;
         if (t.getTime() < now - 3600000) continue;
         const time = t.toLocaleString("sv-SE", { timeZone: "Europe/Stockholm", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-        const p = entry.parameters;
-        const precip = getParam(p, "pmean");
-        lines.push(`**${time}:** ${getParam(p, "t")}°C, ${WSYMB2[getParam(p, "Wsymb2")] || ""}, wind ${getParam(p, "ws")} m/s${precip > 0 ? `, ${precip} mm/h` : ""}`);
+        const p = entry.data;
+        const precip = getParam(p, "precipitation_amount_mean");
+        lines.push(`**${time}:** ${getParam(p, "air_temperature")}°C, ${WSYMB2[getParam(p, "symbol_code")] || ""}, wind ${getParam(p, "wind_speed")} m/s${precip > 0 ? `, ${precip} mm/h` : ""}`);
       }
       lines.push(`\n*SMHI Open Data*`);
       return { content: [{ type: "text", text: lines.join("\n") }] };
