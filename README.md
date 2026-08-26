@@ -27,6 +27,24 @@ MCP server for Swedish weather data using the **SMHI Open Data API**.
 }
 ```
 
+## Configuration
+
+| Environment variable | Description |
+| --- | --- |
+| `DEFAULT_LOCATION` | Fallback location (city name or `lat,lon`) when the `location` argument is omitted. If unset and no location is given, the tools return an error. |
+
+```json
+{
+  "mcpServers": {
+    "swedish-weather": {
+      "command": "node",
+      "args": ["/path/to/mcp-swedish-weather/src/index.js"],
+      "env": { "DEFAULT_LOCATION": "Stockholm" }
+    }
+  }
+}
+```
+
 ## Data Source
 
 [SMHI Open Data](https://opendata.smhi.se/apidocs/metfcst/index.html) — free, no authentication required. Official Swedish government meteorological data.

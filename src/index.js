@@ -82,6 +82,7 @@ async function geocode(query) {
 }
 
 async function getLocation(input) {
+  if (!input) throw new Error("No location provided. Pass a location argument or set the DEFAULT_LOCATION environment variable.");
   const loc = resolveLocation(input);
   if (loc) return loc;
   const geo = await geocode(input);
@@ -101,15 +102,17 @@ async function fetchForecast(lat, lon) {
   return res.json();
 }
 
+const DEFAULT_LOCATION = process.env.DEFAULT_LOCATION || null;
+
 const server = new McpServer({ name: "mcp-swedish-weather", version: "0.1.0" });
 
 server.tool(
   "current_weather",
   "Get current weather for a location in Sweden using SMHI.",
-  { location: z.string().describe("Swedish city name or lat,lon coordinates") },
+  { location: z.string().optional().describe("Swedish city name or lat,lon coordinates. If omitted, falls back to the DEFAULT_LOCATION environment variable.") },
   async ({ location }) => {
     try {
-      const loc = await getLocation(location);
+      const loc = await getLocation(location ?? DEFAULT_LOCATION);
       const data = await fetchForecast(loc.lat, loc.lon);
       const ts = data.timeSeries;
       if (!ts?.length) throw new Error("No forecast data");
@@ -142,12 +145,12 @@ server.tool(
   "weather_forecast",
   "Get hourly weather forecast for a location in Sweden using SMHI.",
   {
-    location: z.string().describe("Swedish city name or lat,lon coordinates"),
+    location: z.string().optional().describe("Swedish city name or lat,lon coordinates. If omitted, falls back to the DEFAULT_LOCATION environment variable."),
     hours: z.number().min(1).max(72).optional().describe("Hours ahead (default 24, max 72)"),
   },
   async ({ location, hours }) => {
     try {
-      const loc = await getLocation(location);
+      const loc = await getLocation(location ?? DEFAULT_LOCATION);
       const data = await fetchForecast(loc.lat, loc.lon);
       const maxHours = hours || 24;
       const now = Date.now();
